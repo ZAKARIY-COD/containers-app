@@ -3,7 +3,7 @@ import { supabase } from './supabaseClient'
 
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001'
 
-export default function POS({ containers, customers, items, setItems, onSaleComplete }) {
+export default function POS({ containers, customers, items, onSaleComplete }) {
   const [selectedContainerId, setSelectedContainerId] = useState('')
   const [selectedItemId, setSelectedItemId] = useState('')
   const [quantity, setQuantity] = useState('')
@@ -22,8 +22,8 @@ export default function POS({ containers, customers, items, setItems, onSaleComp
 
     const total = Number(quantity) * Number(item.sell_price_carton)
 
-    // حفظ الفاتورة في قاعدة البيانات
-    const { error } = await supabase.from('invoices').insert([{
+    // 1. حفظ الفاتورة في قاعدة البيانات
+    const { error: invError } = await supabase.from('invoices').insert([{
       tenant_id: DEFAULT_TENANT_ID,
       customer_id: selectedCustomerId || null,
       container_id: selectedContainerId,
@@ -32,13 +32,26 @@ export default function POS({ containers, customers, items, setItems, onSaleComp
       payment_method: 'cash'
     }])
 
-    if (error) {
-      alert(error.message)
+    if (invError) {
+      alert(invError.message)
+      setLoading(false)
+      return
+    }
+
+    // 2. تحديث كمية الصنف (خصم الكمية المباعة)
+    const newCartons = Number(item.cartons) - Number(quantity)
+    const { error: itemError } = await supabase
+      .from('items')
+      .update({ cartons: newCartons })
+      .eq('id', item.id)
+
+    if (itemError) {
+      alert(itemError.message)
     } else {
       alert(`تم البيع بنجاح! الإجمالي: ${total} د.ل`)
       setQuantity('')
       setSelectedItemId('')
-      onSaleComplete() // لتحديث قائمة الأصناف
+      onSaleComplete() // لتحديث القوائم
     }
     setLoading(false)
   }
