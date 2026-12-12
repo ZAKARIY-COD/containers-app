@@ -1,0 +1,116 @@
+import { useState } from 'react'
+import { supabase } from './supabaseClient'
+
+const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001'
+
+export default function POS({ containers, customers, items, setItems, onSaleComplete }) {
+  const [selectedContainerId, setSelectedContainerId] = useState('')
+  const [selectedItemId, setSelectedItemId] = useState('')
+  const [quantity, setQuantity] = useState('')
+  const [selectedCustomerId, setSelectedCustomerId] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const availableItems = items.filter(i => i.container_id === selectedContainerId)
+
+  const handleSale = async (e) => {
+    e.preventDefault()
+    setLoading(true)
+
+    const item = availableItems.find(i => i.id === selectedItemId)
+    if (!item) return alert('اختر صنفاً')
+    if (Number(quantity) > item.cartons) return alert('الكمية المطلوبة أكبر من المتاح')
+
+    const total = Number(quantity) * Number(item.sell_price_carton)
+
+    // حفظ الفاتورة في قاعدة البيانات
+    const { error } = await supabase.from('invoices').insert([{
+      tenant_id: DEFAULT_TENANT_ID,
+      customer_id: selectedCustomerId || null,
+      container_id: selectedContainerId,
+      total: total,
+      paid: total,
+      payment_method: 'cash'
+    }])
+
+    if (error) {
+      alert(error.message)
+    } else {
+      alert(`تم البيع بنجاح! الإجمالي: ${total} د.ل`)
+      setQuantity('')
+      setSelectedItemId('')
+      onSaleComplete() // لتحديث قائمة الأصناف
+    }
+    setLoading(false)
+  }
+
+  return (
+    <div className="card" style={{ maxWidth: '600px', margin: '0 auto' }}>
+      <h2>🛒 نقطة البيع</h2>
+      <form onSubmit={handleSale} style={{ marginTop: '20px' }}>
+        
+        <div className="input-group">
+          <label>اختر الحاوية</label>
+          <select 
+            value={selectedContainerId} 
+            onChange={(e) => { setSelectedContainerId(e.target.value); setSelectedItemId(''); }}
+            style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ccc' }}
+            required
+          >
+            <option value="">-- اختر --</option>
+            {containers.map(c => <option key={c.id} value={c.id}>{c.number}</option>)}
+          </select>
+        </div>
+
+        {selectedContainerId && (
+          <div className="input-group">
+            <label>اختر الصنف</label>
+            <select 
+              value={selectedItemId} 
+              onChange={(e) => setSelectedItemId(e.target.value)}
+              style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ccc' }}
+              required
+            >
+              <option value="">-- اختر --</option>
+              {availableItems.map(i => (
+                <option key={i.id} value={i.id} disabled={i.cartons === 0}>
+                  {i.name} (متاح: {i.cartons}) - {i.sell_price_carton} د.ل
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {selectedItemId && (
+          <div className="input-group">
+            <label>الكمية (بالكرتون)</label>
+            <input 
+              type="number" 
+              min="1" 
+              value={quantity} 
+              onChange={(e) => setQuantity(e.target.value)} 
+              required 
+              style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ccc' }}
+            />
+          </div>
+        )}
+
+        <div className="input-group">
+          <label>الزبون (اختياري)</label>
+          <select 
+            value={selectedCustomerId} 
+            onChange={(e) => setSelectedCustomerId(e.target.value)}
+            style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ccc' }}
+          >
+            <option value="">-- بيع نقدي بدون زبون --</option>
+            {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+
+        <button type="submit" className="btn btn-green" style={{ width: '100%', marginTop: '10px' }} disabled={loading}>
+          {loading ? 'جاري الحفظ...' : '✅ إتمام البيع'}
+        </button>
+
+      </form>
+    </div>
+  )
+}
