@@ -12,6 +12,12 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   
+  // الوضع الداكن
+  const [darkMode, setDarkMode] = useState(false)
+
+  // حالة البحث
+  const [searchQuery, setSearchQuery] = useState('')
+
   const [currentPage, setCurrentPage] = useState('dashboard')
   const [containers, setContainers] = useState([])
   const [selectedContainer, setSelectedContainer] = useState(null)
@@ -29,6 +35,15 @@ export default function App() {
   const [newContainer, setNewContainer] = useState({ number: '' })
   const [newItem, setNewItem] = useState({ name: '', cartons: '', fob: '', sell: '', weight: '' })
   const [newCustomer, setNewCustomer] = useState({ name: '', phone: '', city: '', limit: 0 })
+
+  useEffect(() => {
+    // تفعيل الوضع الداكن
+    if (darkMode) {
+      document.body.classList.add('dark-mode')
+    } else {
+      document.body.classList.remove('dark-mode')
+    }
+  }, [darkMode])
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => setSession(session))
@@ -150,6 +165,10 @@ export default function App() {
     fetchContainerItems(container.id)
   }
 
+  // تصفية البيانات بناءً على البحث
+  const filteredContainers = containers.filter(c => c.number.toLowerCase().includes(searchQuery.toLowerCase()))
+  const filteredCustomers = customers.filter(c => c.name.toLowerCase().includes(searchQuery.toLowerCase()))
+
   if (!session) {
     return (
       <div className="auth-container">
@@ -172,7 +191,10 @@ export default function App() {
   return (
     <div className="app-container">
       <div className="sidebar">
-        <h2>🚢 المنظومة</h2>
+        <div className="brand">
+          <div className="brand-icon">🚢</div>
+          <h2>المنظومة</h2>
+        </div>
         <div className={`nav-item ${currentPage === 'dashboard' ? 'active' : ''}`} onClick={() => { setCurrentPage('dashboard'); setSelectedContainer(null); }}>📊 لوحة التحكم</div>
         <div className={`nav-item ${currentPage === 'containers' ? 'active' : ''}`} onClick={() => { setCurrentPage('containers'); setSelectedContainer(null); }}>📦 الحاويات</div>
         <div className={`nav-item ${currentPage === 'customers' ? 'active' : ''}`} onClick={() => setCurrentPage('customers')}>👥 الزبائن</div>
@@ -182,53 +204,66 @@ export default function App() {
       </div>
 
       <div className="main-content">
-        {/* لوحة التحكم الجديدة */}
+        {/* الهيدر مع البحث والوضع الداكن */}
+        <div className="top-header">
+          <h1>
+            {currentPage === 'dashboard' && 'لوحة التحكم'}
+            {currentPage === 'containers' && (selectedContainer ? `حاوية: ${selectedContainer.number}` : 'سجل الحاويات')}
+            {currentPage === 'customers' && 'دليل الزبائن'}
+            {currentPage === 'pos' && 'نقطة البيع'}
+            {currentPage === 'invoices' && 'سجل الفواتير'}
+          </h1>
+          <div className="header-actions">
+            <div className="search-bar">
+              <span>🔍</span>
+              <input type="text" placeholder="بحث سريع..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+            </div>
+            <button className="theme-toggle" onClick={() => setDarkMode(!darkMode)}>
+              {darkMode ? '☀️' : '🌙'}
+            </button>
+          </div>
+        </div>
+
+        {/* لوحة التحكم */}
         {currentPage === 'dashboard' && (
-          <>
-            <div className="header">
-              <h1>لوحة التحكم</h1>
-              <span style={{ fontWeight: 'bold', color: 'var(--text-muted)' }}>مرحباً، {session.user.email}</span>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '20px' }}>
+            <div className="card" style={{ borderTop: '4px solid var(--primary)' }}>
+              <h3 style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '10px' }}>إجمالي الحاويات</h3>
+              <p style={{ fontSize: '28px', fontWeight: '800' }}>{containers.length}</p>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '20px', marginBottom: '30px' }}>
-              <div className="card" style={{ borderTop: '4px solid var(--primary)' }}>
-                <h3 style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '10px' }}>إجمالي الحاويات</h3>
-                <p style={{ fontSize: '28px', fontWeight: '800' }}>{containers.length}</p>
-              </div>
-              <div className="card" style={{ borderTop: '4px solid var(--success)' }}>
-                <h3 style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '10px' }}>إجمالي الفواتير</h3>
-                <p style={{ fontSize: '28px', fontWeight: '800' }}>{invoices.length}</p>
-              </div>
-              <div className="card" style={{ borderTop: '4px solid #f59e0b' }}>
-                <h3 style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '10px' }}>إجمالي المبيعات</h3>
-                <p style={{ fontSize: '28px', fontWeight: '800' }}>{invoices.reduce((sum, inv) => sum + Number(inv.total || 0), 0).toLocaleString('ar-LY')} <span style={{fontSize:'14px'}}>د.ل</span></p>
-              </div>
-              <div className="card" style={{ borderTop: '4px solid var(--danger)' }}>
-                <h3 style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '10px' }}>إجمالي الزبائن</h3>
-                <p style={{ fontSize: '28px', fontWeight: '800' }}>{customers.length}</p>
-              </div>
+            <div className="card" style={{ borderTop: '4px solid var(--success)' }}>
+              <h3 style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '10px' }}>إجمالي الفواتير</h3>
+              <p style={{ fontSize: '28px', fontWeight: '800' }}>{invoices.length}</p>
             </div>
-          </>
+            <div className="card" style={{ borderTop: '4px solid #f59e0b' }}>
+              <h3 style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '10px' }}>إجمالي المبيعات</h3>
+              <p style={{ fontSize: '28px', fontWeight: '800' }}>{invoices.reduce((sum, inv) => sum + Number(inv.total || 0), 0).toLocaleString('ar-LY')} <span style={{fontSize:'14px'}}>د.ل</span></p>
+            </div>
+            <div className="card" style={{ borderTop: '4px solid var(--danger)' }}>
+              <h3 style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '10px' }}>إجمالي الزبائن</h3>
+              <p style={{ fontSize: '28px', fontWeight: '800' }}>{customers.length}</p>
+            </div>
+          </div>
         )}
 
-        {/* صفحة الحاويات */}
+        {/* الحاويات */}
         {currentPage === 'containers' && !selectedContainer && (
           <>
-            <div className="header">
-              <h1>سجل الحاويات</h1>
+            <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'flex-end' }}>
               <button className="btn" onClick={() => setShowContainerModal(true)}>➕ استيراد حاوية</button>
             </div>
             <div className="card">
               <table>
                 <thead><tr><th>رقم الحاوية</th><th>تاريخ الإضافة</th><th>الإجراءات</th></tr></thead>
                 <tbody>
-                  {containers.map(c => (
+                  {filteredContainers.map(c => (
                     <tr key={c.id}>
                       <td><strong>{c.number}</strong></td>
                       <td>{new Date(c.created_at).toLocaleDateString('ar-LY')}</td>
                       <td><button className="btn" style={{padding: '6px 12px', fontSize: '12px'}} onClick={() => openContainer(c)}>فتح</button></td>
                     </tr>
                   ))}
-                  {containers.length === 0 && <tr><td colSpan="3" style={{textAlign:'center', color: 'var(--text-muted)'}}>لا توجد حاويات مضافة</td></tr>}
+                  {filteredContainers.length === 0 && <tr><td colSpan="3" style={{textAlign:'center', color: 'var(--text-muted)'}}>لا توجد حاويات</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -238,12 +273,9 @@ export default function App() {
         {/* تفاصيل الحاوية */}
         {currentPage === 'containers' && selectedContainer && (
           <>
-            <div className="header">
-              <h1>حاوية: {selectedContainer.number}</h1>
-              <div style={{ display: 'flex', gap: '10px' }}>
-                <button className="btn" onClick={() => setShowItemModal(true)}>➕ إضافة صنف</button>
-                <button className="btn" style={{background:'#64748b', boxShadow:'none'}} onClick={() => setSelectedContainer(null)}>عودة</button>
-              </div>
+            <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <button className="btn" onClick={() => setShowItemModal(true)}>➕ إضافة صنف</button>
+              <button className="btn" style={{background:'var(--text-muted)', boxShadow:'none'}} onClick={() => setSelectedContainer(null)}>عودة</button>
             </div>
             <div className="card">
               <table>
@@ -277,15 +309,14 @@ export default function App() {
         {/* الزبائن */}
         {currentPage === 'customers' && (
           <>
-            <div className="header">
-              <h1>دليل الزبائن</h1>
+            <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'flex-end' }}>
               <button className="btn" onClick={() => setShowCustomerModal(true)}>➕ إضافة زبون</button>
             </div>
             <div className="card">
               <table>
                 <thead><tr><th>الاسم</th><th>الهاتف</th><th>المدينة</th><th>السقف</th></tr></thead>
                 <tbody>
-                  {customers.map(c => (
+                  {filteredCustomers.map(c => (
                     <tr key={c.id}>
                       <td><strong>{c.name}</strong></td>
                       <td>{c.phone}</td>
@@ -293,7 +324,7 @@ export default function App() {
                       <td>{c.credit_limit} د.ل</td>
                     </tr>
                   ))}
-                  {customers.length === 0 && <tr><td colSpan="4" style={{textAlign:'center', color: 'var(--text-muted)'}}>لا يوجد زبائن</td></tr>}
+                  {filteredCustomers.length === 0 && <tr><td colSpan="4" style={{textAlign:'center', color: 'var(--text-muted)'}}>لا يوجد زبائن</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -302,30 +333,25 @@ export default function App() {
 
         {/* الفواتير */}
         {currentPage === 'invoices' && (
-          <>
-            <div className="header">
-              <h1>سجل الفواتير</h1>
-            </div>
-            <div className="card">
-              <table>
-                <thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>الإجمالي</th></tr></thead>
-                <tbody>
-                  {invoices.map(inv => (
-                    <tr key={inv.id}>
-                      <td><strong>{inv.number}</strong></td>
-                      <td>{new Date(inv.created_at).toLocaleDateString('ar-LY')}</td>
-                      <td style={{color: 'var(--success)', fontWeight: 'bold'}}>{inv.total} د.ل</td>
-                    </tr>
-                  ))}
-                  {invoices.length === 0 && <tr><td colSpan="3" style={{textAlign:'center', color: 'var(--text-muted)'}}>لا توجد فواتير</td></tr>}
-                </tbody>
-              </table>
-            </div>
-          </>
+          <div className="card">
+            <table>
+              <thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>الإجمالي</th></tr></thead>
+              <tbody>
+                {invoices.map(inv => (
+                  <tr key={inv.id}>
+                    <td><strong>{inv.number}</strong></td>
+                    <td>{new Date(inv.created_at).toLocaleDateString('ar-LY')}</td>
+                    <td style={{color: 'var(--success)', fontWeight: 'bold'}}>{inv.total} د.ل</td>
+                  </tr>
+                ))}
+                {invoices.length === 0 && <tr><td colSpan="3" style={{textAlign:'center', color: 'var(--text-muted)'}}>لا توجد فواتير</td></tr>}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
-      {/* Modals (تم تحسينها) */}
+      {/* Modals */}
       {showContainerModal && (
         <div className="modal-overlay">
           <div className="modal-content">
@@ -333,7 +359,7 @@ export default function App() {
             <form onSubmit={saveContainer}>
               <div className="input-group"><label>رقم الحاوية</label><input required value={newContainer.number} onChange={e => setNewContainer({number: e.target.value})} placeholder="MSCU-XXXXX" /></div>
               <button type="submit" className="btn" style={{width:'100%', justifyContent: 'center'}} disabled={loading}>{loading ? 'جاري الحفظ...' : 'حفظ'}</button>
-              <button type="button" onClick={() => setShowContainerModal(false)} style={{width:'100%', marginTop:'10px', padding:'12px', background:'transparent', border:'1px solid var(--border)', borderRadius:'10px', cursor:'pointer', fontWeight:'bold'}}>إلغاء</button>
+              <button type="button" onClick={() => setShowContainerModal(false)} style={{width:'100%', marginTop:'10px', padding:'12px', background:'transparent', border:'1px solid var(--border)', borderRadius:'10px', cursor:'pointer', fontWeight:'bold', color: 'var(--text-main)'}}>إلغاء</button>
             </form>
           </div>
         </div>
@@ -342,14 +368,14 @@ export default function App() {
       {showItemModal && (
         <div className="modal-overlay">
           <div className="modal-content">
-            <h2>إضافة صنف للحاوية {selectedContainer?.number}</h2>
+            <h2>إضافة صنف</h2>
             <form onSubmit={saveItem}>
               <div className="input-group"><label>اسم الصنف</label><input required value={newItem.name} onChange={e => setNewItem({...newItem, name: e.target.value})} /></div>
               <div className="input-group"><label>عدد الكراتين</label><input type="number" required value={newItem.cartons} onChange={e => setNewItem({...newItem, cartons: e.target.value})} /></div>
-              <div className="input-group"><label>قيمة FOB (د.ل)</label><input type="number" required value={newItem.fob} onChange={e => setNewItem({...newItem, fob: e.target.value})} /></div>
-              <div className="input-group"><label>سعر البيع للكرتون (د.ل)</label><input type="number" required value={newItem.sell} onChange={e => setNewItem({...newItem, sell: e.target.value})} /></div>
+              <div className="input-group"><label>قيمة FOB</label><input type="number" required value={newItem.fob} onChange={e => setNewItem({...newItem, fob: e.target.value})} /></div>
+              <div className="input-group"><label>سعر البيع للكرتون</label><input type="number" required value={newItem.sell} onChange={e => setNewItem({...newItem, sell: e.target.value})} /></div>
               <button type="submit" className="btn" style={{width:'100%', justifyContent: 'center'}} disabled={loading}>{loading ? 'جاري الحفظ...' : 'حفظ الصنف'}</button>
-              <button type="button" onClick={() => setShowItemModal(false)} style={{width:'100%', marginTop:'10px', padding:'12px', background:'transparent', border:'1px solid var(--border)', borderRadius:'10px', cursor:'pointer', fontWeight:'bold'}}>إلغاء</button>
+              <button type="button" onClick={() => setShowItemModal(false)} style={{width:'100%', marginTop:'10px', padding:'12px', background:'transparent', border:'1px solid var(--border)', borderRadius:'10px', cursor:'pointer', fontWeight:'bold', color: 'var(--text-main)'}}>إلغاء</button>
             </form>
           </div>
         </div>
@@ -365,7 +391,7 @@ export default function App() {
               <div className="input-group"><label>المدينة</label><input value={newCustomer.city} onChange={e => setNewCustomer({...newCustomer, city: e.target.value})} /></div>
               <div className="input-group"><label>السقف المالي</label><input type="number" value={newCustomer.limit} onChange={e => setNewCustomer({...newCustomer, limit: e.target.value})} /></div>
               <button type="submit" className="btn" style={{width:'100%', justifyContent: 'center'}} disabled={loading}>{loading ? 'جاري الحفظ...' : 'حفظ'}</button>
-              <button type="button" onClick={() => setShowCustomerModal(false)} style={{width:'100%', marginTop:'10px', padding:'12px', background:'transparent', border:'1px solid var(--border)', borderRadius:'10px', cursor:'pointer', fontWeight:'bold'}}>إلغاء</button>
+              <button type="button" onClick={() => setShowCustomerModal(false)} style={{width:'100%', marginTop:'10px', padding:'12px', background:'transparent', border:'1px solid var(--border)', borderRadius:'10px', cursor:'pointer', fontWeight:'bold', color: 'var(--text-main)'}}>إلغاء</button>
             </form>
           </div>
         </div>
