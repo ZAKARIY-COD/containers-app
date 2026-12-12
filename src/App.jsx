@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
 import POS from './POS'
 
-
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001'
 
 export default function App() {
@@ -18,6 +17,9 @@ export default function App() {
   const [selectedContainer, setSelectedContainer] = useState(null)
   const [containerItems, setContainerItems] = useState([])
   const [customers, setCustomers] = useState([])
+  
+  // متغيرات إضافية لصفحة نقطة البيع
+  const [allItems, setAllItems] = useState([])
 
   // Modals
   const [showContainerModal, setShowContainerModal] = useState(false)
@@ -39,6 +41,7 @@ export default function App() {
     if (session) {
       fetchContainers()
       fetchCustomers()
+      fetchAllItems() // لجلب كل الأصناف لنقطة البيع
     }
   }, [session])
 
@@ -50,6 +53,11 @@ export default function App() {
   const fetchCustomers = async () => {
     const { data } = await supabase.from('customers').select('*').order('created_at', { ascending: false })
     setCustomers(data || [])
+  }
+
+  const fetchAllItems = async () => {
+    const { data } = await supabase.from('items').select('*')
+    setAllItems(data || [])
   }
 
   const fetchContainerItems = async (containerId) => {
@@ -108,6 +116,7 @@ export default function App() {
       setShowItemModal(false)
       setNewItem({ name: '', cartons: '', fob: '', sell: '', weight: '' })
       fetchContainerItems(selectedContainer.id)
+      fetchAllItems() // تحديث الأصناف لنقطة البيع
     }
     setLoading(false)
   }
@@ -161,7 +170,7 @@ export default function App() {
         <h2>🚢 المنظومة</h2>
         <div className={`nav-item ${currentPage === 'containers' ? 'active' : ''}`} onClick={() => { setCurrentPage('containers'); setSelectedContainer(null); }}>📦 الحاويات</div>
         <div className={`nav-item ${currentPage === 'customers' ? 'active' : ''}`} onClick={() => setCurrentPage('customers')}>👥 الزبائن</div>
-        <div className={\nav-item ${currentPage === 'pos' ? 'active' : ''}`} onClick={() => setCurrentPage('pos')}>🛒 نقطة البيع</div>`
+        <div className={`nav-item ${currentPage === 'pos' ? 'active' : ''}`} onClick={() => setCurrentPage('pos')}>🛒 نقطة البيع</div>
         <button className="logout-btn" onClick={() => supabase.auth.signOut()}>خروج</button>
       </div>
 
@@ -221,16 +230,18 @@ export default function App() {
           </>
         )}
 
-        {/* صفحة الزبائن */}  
-  {currentPage === 'pos' && (
-  <POS 
-    containers={containers} 
-    customers={customers} 
-    items={items} 
-    setItems={setItems} 
-    onSaleComplete={() => fetchItems()} 
-  />
-)}
+        {/* صفحة نقطة البيع */}
+        {currentPage === 'pos' && (
+          <POS 
+            containers={containers} 
+            customers={customers} 
+            items={allItems} 
+            setItems={setAllItems} 
+            onSaleComplete={() => { fetchAllItems(); fetchContainerItems(selectedContainer?.id); }} 
+          />
+        )}
+
+        {/* صفحة الزبائن */}
         {currentPage === 'customers' && (
           <>
             <div className="header">
