@@ -14,14 +14,15 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState('containers')
   const [containers, setContainers] = useState([])
   const [selectedContainer, setSelectedContainer] = useState(null)
+  const [containerItems, setContainerItems] = useState([])
   const [customers, setCustomers] = useState([])
 
-  // Modals state
+  // Modals
   const [showContainerModal, setShowContainerModal] = useState(false)
   const [showItemModal, setShowItemModal] = useState(false)
   const [showCustomerModal, setShowCustomerModal] = useState(false)
 
-  // Form states
+  // Forms
   const [newContainer, setNewContainer] = useState({ number: '' })
   const [newItem, setNewItem] = useState({ name: '', cartons: '', fob: '', sell: '', weight: '' })
   const [newCustomer, setNewCustomer] = useState({ name: '', phone: '', city: '', limit: 0 })
@@ -49,6 +50,11 @@ export default function App() {
     setCustomers(data || [])
   }
 
+  const fetchContainerItems = async (containerId) => {
+    const { data } = await supabase.from('items').select('*').eq('container_id', containerId)
+    setContainerItems(data || [])
+  }
+
   const handleAuth = async (e) => {
     e.preventDefault()
     setLoading(true)
@@ -73,9 +79,7 @@ export default function App() {
   const saveContainer = async (e) => {
     e.preventDefault()
     setLoading(true)
-    const { error } = await supabase.from('containers').insert([{
-      number: newContainer.number, tenant_id: DEFAULT_TENANT_ID
-    }])
+    const { error } = await supabase.from('containers').insert([{ number: newContainer.number, tenant_id: DEFAULT_TENANT_ID }])
     if (error) alert(error.message)
     else {
       setShowContainerModal(false)
@@ -101,7 +105,7 @@ export default function App() {
     else {
       setShowItemModal(false)
       setNewItem({ name: '', cartons: '', fob: '', sell: '', weight: '' })
-      fetchContainerDetails(selectedContainer.id)
+      fetchContainerItems(selectedContainer.id)
     }
     setLoading(false)
   }
@@ -125,10 +129,9 @@ export default function App() {
     setLoading(false)
   }
 
-  const fetchContainerDetails = async (id) => {
-    const { data: items } = await supabase.from('items').select('*').eq('container_id', id)
-    const updated = { ...containers.find(c => c.id === id), items: items || [] }
-    setSelectedContainer(updated)
+  const openContainer = (container) => {
+    setSelectedContainer(container)
+    fetchContainerItems(container.id)
   }
 
   if (!session) {
@@ -160,6 +163,7 @@ export default function App() {
       </div>
 
       <div className="main-content">
+        {/* صفحة الحاويات */}
         {currentPage === 'containers' && !selectedContainer && (
           <>
             <div className="header">
@@ -168,56 +172,72 @@ export default function App() {
             </div>
             <div className="card">
               <table>
-                <thead><tr><th>الرقم</th><th>الأصناف</th><th>التاريخ</th><th>إجراء</th></tr></thead>
+                <thead><tr><th>الرقم</th><th>التاريخ</th><th>إجراء</th></tr></thead>
                 <tbody>
                   {containers.map(c => (
                     <tr key={c.id}>
                       <td><strong>{c.number}</strong></td>
-                      <td>...</td>
                       <td>{new Date(c.created_at).toLocaleDateString('ar-LY')}</td>
-                      <td><button className="btn" style={{padding: '5px 10px'}} onClick={() => { fetchContainerDetails(c.id); }}>فتح</button></td>
+                      <td><button className="btn" style={{padding: '5px 10px'}} onClick={() => openContainer(c)}>فتح</button></td>
                     </tr>
                   ))}
+                  {containers.length === 0 && <tr><td colSpan="3" style={{textAlign:'center'}}>لا توجد حاويات</td></tr>}
                 </tbody>
               </table>
             </div>
           </>
         )}
 
+        {/* تفاصيل الحاوية والأصناف */}
         {currentPage === 'containers' && selectedContainer && (
           <>
             <div className="header">
               <h1>حاوية: {selectedContainer.number}</h1>
-              <button className="btn" onClick={() => setShowItemModal(true)}>➕ إضافة صنف</button>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button className="btn" onClick={() => setShowItemModal(true)}>➕ إضافة صنف</button>
+                <button className="btn" style={{background:'#64748b'}} onClick={() => setSelectedContainer(null)}>🔙 عودة</button>
+              </div>
             </div>
             <div className="card">
-              <table>
+              <h3>الأصناف داخل الحاوية</h3>
+              <table style={{marginTop: '10px'}}>
                 <thead><tr><th>الصنف</th><th>الكراتين</th><th>FOB</th><th>سعر البيع</th></tr></thead>
                 <tbody>
-                  {selectedContainer.items?.map(i => (
-                    <tr key={i.id}><td>{i.name}</td><td>{i.cartons}</td><td>{i.fob_value} د.ل</td><td>{i.sell_price_carton} د.ل</td></tr>
+                  {containerItems.map(i => (
+                    <tr key={i.id}>
+                      <td><strong>{i.name}</strong></td>
+                      <td>{i.cartons}</td>
+                      <td>{i.fob_value} د.ل</td>
+                      <td>{i.sell_price_carton} د.ل</td>
+                    </tr>
                   ))}
-                  {(!selectedContainer.items || selectedContainer.items.length === 0) && <tr><td colSpan="4" style={{textAlign:'center'}}>لا أصناف</td></tr>}
+                  {containerItems.length === 0 && <tr><td colSpan="4" style={{textAlign:'center', color:'#64748b'}}>لا توجد أصناف مضافة بعد</td></tr>}
                 </tbody>
               </table>
             </div>
-            <button className="btn" style={{background:'#64748b'}} onClick={() => setSelectedContainer(null)}>عودة للحاويات</button>
           </>
         )}
 
+        {/* صفحة الزبائن */}
         {currentPage === 'customers' && (
           <>
             <div className="header">
-              <h1>الزبائن</h1>
+              <h1>دليل الزبائن</h1>
               <button className="btn" onClick={() => setShowCustomerModal(true)}>➕ زبون جديد</button>
             </div>
             <div className="card">
               <table>
-                <thead><tr><th>الاسم</th><th>الهاتف</th><th>السقف</th></tr></thead>
+                <thead><tr><th>الاسم</th><th>الهاتف</th><th>المدينة</th><th>السقف</th></tr></thead>
                 <tbody>
                   {customers.map(c => (
-                    <tr key={c.id}><td>{c.name}</td><td>{c.phone}</td><td>{c.credit_limit} د.ل</td></tr>
+                    <tr key={c.id}>
+                      <td><strong>{c.name}</strong></td>
+                      <td>{c.phone}</td>
+                      <td>{c.city}</td>
+                      <td>{c.credit_limit} د.ل</td>
+                    </tr>
                   ))}
+                  {customers.length === 0 && <tr><td colSpan="4" style={{textAlign:'center'}}>لا يوجد زبائن</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -225,46 +245,49 @@ export default function App() {
         )}
       </div>
 
-      {/* Modals */}
+      {/* نافذة إضافة حاوية */}
       {showContainerModal && (
         <div className="modal-overlay">
           <div className="modal-content">
-            <h2>حاوية جديدة</h2>
+            <h2>استيراد حاوية</h2>
             <form onSubmit={saveContainer}>
-              <div className="input-group"><label>رقم الحاوية</label><input required value={newContainer.number} onChange={e => setNewContainer({number: e.target.value})} /></div>
-              <button type="submit" className="btn" style={{width:'100%'}}>حفظ</button>
-              <button type="button" onClick={() => setShowContainerModal(false)} style={{width:'100%', marginTop:'10px', padding:'10px'}}>إلغاء</button>
+              <div className="input-group"><label>رقم الحاوية</label><input required value={newContainer.number} onChange={e => setNewContainer({number: e.target.value})} placeholder="مثال: MSCU-112233" /></div>
+              <button type="submit" className="btn" style={{width:'100%'}} disabled={loading}>{loading?'جاري الحفظ...':'حفظ'}</button>
+              <button type="button" onClick={() => setShowContainerModal(false)} style={{width:'100%', marginTop:'10px', padding:'10px', cursor:'pointer'}}>إلغاء</button>
             </form>
           </div>
         </div>
       )}
 
+      {/* نافذة إضافة صنف */}
       {showItemModal && (
         <div className="modal-overlay">
           <div className="modal-content">
-            <h2>إضافة صنف</h2>
+            <h2>إضافة صنف للحاوية {selectedContainer?.number}</h2>
             <form onSubmit={saveItem}>
               <div className="input-group"><label>اسم الصنف</label><input required value={newItem.name} onChange={e => setNewItem({...newItem, name: e.target.value})} /></div>
               <div className="input-group"><label>عدد الكراتين</label><input type="number" required value={newItem.cartons} onChange={e => setNewItem({...newItem, cartons: e.target.value})} /></div>
               <div className="input-group"><label>قيمة FOB</label><input type="number" required value={newItem.fob} onChange={e => setNewItem({...newItem, fob: e.target.value})} /></div>
               <div className="input-group"><label>سعر البيع للكرتون</label><input type="number" required value={newItem.sell} onChange={e => setNewItem({...newItem, sell: e.target.value})} /></div>
-              <button type="submit" className="btn" style={{width:'100%'}}>حفظ الصنف</button>
-              <button type="button" onClick={() => setShowItemModal(false)} style={{width:'100%', marginTop:'10px', padding:'10px'}}>إلغاء</button>
+              <button type="submit" className="btn" style={{width:'100%'}} disabled={loading}>{loading?'جاري الحفظ...':'حفظ الصنف'}</button>
+              <button type="button" onClick={() => setShowItemModal(false)} style={{width:'100%', marginTop:'10px', padding:'10px', cursor:'pointer'}}>إلغاء</button>
             </form>
           </div>
         </div>
       )}
 
+      {/* نافذة إضافة زبون */}
       {showCustomerModal && (
         <div className="modal-overlay">
           <div className="modal-content">
-            <h2>زبون جديد</h2>
+            <h2>إضافة زبون جديد</h2>
             <form onSubmit={saveCustomer}>
               <div className="input-group"><label>الاسم</label><input required value={newCustomer.name} onChange={e => setNewCustomer({...newCustomer, name: e.target.value})} /></div>
               <div className="input-group"><label>الهاتف</label><input value={newCustomer.phone} onChange={e => setNewCustomer({...newCustomer, phone: e.target.value})} /></div>
+              <div className="input-group"><label>المدينة</label><input value={newCustomer.city} onChange={e => setNewCustomer({...newCustomer, city: e.target.value})} /></div>
               <div className="input-group"><label>السقف المالي</label><input type="number" value={newCustomer.limit} onChange={e => setNewCustomer({...newCustomer, limit: e.target.value})} /></div>
-              <button type="submit" className="btn" style={{width:'100%'}}>حفظ الزبون</button>
-              <button type="button" onClick={() => setShowCustomerModal(false)} style={{width:'100%', marginTop:'10px', padding:'10px'}}>إلغاء</button>
+              <button type="submit" className="btn" style={{width:'100%'}} disabled={loading}>{loading?'جاري الحفظ...':'حفظ'}</button>
+              <button type="button" onClick={() => setShowCustomerModal(false)} style={{width:'100%', marginTop:'10px', padding:'10px', cursor:'pointer'}}>إلغاء</button>
             </form>
           </div>
         </div>
