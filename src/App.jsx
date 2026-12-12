@@ -4,6 +4,7 @@ import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Containers from './pages/Containers'
 import Customers from './pages/Customers'
+import Reports from './pages/Reports'
 import POS from './POS'
 
 export default function App() {
@@ -66,11 +67,14 @@ export default function App() {
           <div className="brand-icon">🚢</div>
           <h2>المنظومة</h2>
         </div>
+        
         <div className={`nav-item ${currentPage === 'dashboard' ? 'active' : ''}`} onClick={() => setCurrentPage('dashboard')}>📊 لوحة التحكم</div>
         <div className={`nav-item ${currentPage === 'containers' ? 'active' : ''}`} onClick={() => setCurrentPage('containers')}>📦 الحاويات</div>
         <div className={`nav-item ${currentPage === 'customers' ? 'active' : ''}`} onClick={() => setCurrentPage('customers')}>👥 الزبائن</div>
         <div className={`nav-item ${currentPage === 'pos' ? 'active' : ''}`} onClick={() => setCurrentPage('pos')}>🛒 نقطة البيع</div>
         <div className={`nav-item ${currentPage === 'invoices' ? 'active' : ''}`} onClick={() => setCurrentPage('invoices')}>📄 الفواتير</div>
+        <div className={`nav-item ${currentPage === 'reports' ? 'active' : ''}`} onClick={() => setCurrentPage('reports')}>📈 التقارير</div>
+
         <button className="logout-btn" onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
       </div>
 
@@ -82,6 +86,7 @@ export default function App() {
             {currentPage === 'customers' && 'دليل الزبائن'}
             {currentPage === 'pos' && 'نقطة البيع'}
             {currentPage === 'invoices' && 'سجل الفواتير'}
+            {currentPage === 'reports' && 'التقارير'}
           </h1>
           <div className="header-actions">
             <div className="search-bar">
@@ -98,6 +103,7 @@ export default function App() {
         {currentPage === 'containers' && <Containers containers={containers} fetchContainers={fetchContainers} fetchAllItems={fetchAllItems} items={allItems} setItems={setAllItems} />}
         {currentPage === 'customers' && <Customers customers={customers} fetchCustomers={fetchCustomers} />}
         {currentPage === 'pos' && <POS containers={containers} customers={customers} items={allItems} onSaleComplete={() => { fetchAllItems(); fetchInvoices(); }} />}
+        {currentPage === 'reports' && <Reports containers={containers} />}
         
         {currentPage === 'invoices' && (
           <div className="card">
