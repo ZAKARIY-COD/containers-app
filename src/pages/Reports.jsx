@@ -5,10 +5,12 @@ export default function Reports({ containers }) {
   const [invoices, setInvoices] = useState([])
   const [invoiceLines, setInvoiceLines] = useState([])
   const [allItems, setAllItems] = useState([])
+  const [customers, setCustomers] = useState([])
   const [loading, setLoading] = useState(true)
 
   // حالة الفلاتر
   const [reportType, setReportType] = useState('general') // general, container, item
+  const [viewMode, setViewMode] = useState('items') // items, invoices, containers
   const [selectedContainerId, setSelectedContainerId] = useState('')
   const [selectedItemId, setSelectedItemId] = useState('')
 
@@ -21,10 +23,12 @@ export default function Reports({ containers }) {
     const { data: invData } = await supabase.from('invoices').select('*')
     const { data: lineData } = await supabase.from('invoice_lines').select('*')
     const { data: itemData } = await supabase.from('items').select('*')
+    const { data: custData } = await supabase.from('customers').select('*')
     
     setInvoices(invData || [])
     setInvoiceLines(lineData || [])
     setAllItems(itemData || [])
+    setCustomers(custData || [])
     setLoading(false)
   }
 
@@ -34,41 +38,35 @@ export default function Reports({ containers }) {
     const container = containers.find(c => c.id === item.container_id)
     if (!container) return Number(item.fob_value)
 
-    // جلب كل أصناف الحاوية لحساب إجمالي FOB
     const containerItems = allItems.filter(i => i.container_id === container.id)
     const totalFob = containerItems.reduce((sum, i) => sum + Number(i.fob_value), 0)
-    
-    // إجمالي مصاريف الحاوية
     const totalExpenses = Number(container.shipping_cost) + Number(container.customs_cost) + Number(container.transport_cost)
-    
-    // حصة هذا الصنف من المصاريف (حسب نسبة FOB)
     const itemShare = totalFob > 0 ? (Number(item.fob_value) / totalFob) * totalExpenses : 0
-    
-    // التكلفة الكلية للصنف مقسومة على عدد الكراتين
     const totalCost = Number(item.fob_value) + itemShare
     return totalCost / Number(item.cartons)
   }
 
-  // تصفية البيانات بناءً على الفلتر المختار
+  // تصفية الفواتير والأصناف بناءً على الفلتر
+  let filteredInvoices = invoices
   let filteredLines = invoiceLines
 
   if (reportType === 'container' && selectedContainerId) {
-    const containerInvoiceIds = invoices.filter(inv => inv.container_id === selectedContainerId).map(inv => inv.id)
+    filteredInvoices = invoices.filter(inv => inv.container_id === selectedContainerId)
+    const containerInvoiceIds = filteredInvoices.map(inv => inv.id)
     filteredLines = invoiceLines.filter(line => containerInvoiceIds.includes(line.invoice_id))
   } else if (reportType === 'item' && selectedItemId) {
     filteredLines = invoiceLines.filter(line => line.item_id === selectedItemId)
+    const itemInvoiceIds = filteredLines.map(line => line.invoice_id)
+    filteredInvoices = invoices.filter(inv => itemInvoiceIds.includes(inv.id))
   }
 
-  // حساب الإجماليات بناءً على البيانات المصفاة
+  // حساب الإجماليات
   const totalSales = filteredLines.reduce((sum, line) => sum + Number(line.total), 0)
-  
-  // حساب التكلفة الحقيقية الدقيقة
   const totalRealCost = filteredLines.reduce((sum, line) => {
     const item = allItems.find(i => i.id === line.item_id)
     const realCostPerCarton = calculateRealCost(item)
     return sum + (realCostPerCarton * Number(line.quantity))
   }, 0)
-
   const totalProfit = totalSales - totalRealCost
 
   if (loading) return <div className="card">جاري تحميل التقارير...</div>
@@ -117,6 +115,16 @@ export default function Reports({ containers }) {
             </select>
           </div>
         )}
+
+        {/* أزرار التبديل بين طرق العرض */}
+        <div style={{ flex: 1, minWidth: '200px' }}>
+          <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '5px' }}>طريقة العرض</label>
+          <div style={{ display: 'flex', gap: '5px' }}>
+            <button className={`btn ${viewMode === 'items' ? '' : 'btn-ghost'}`} style={{padding: '8px', fontSize: '12px', flex: 1}} onClick={() => setViewMode('items')}>أصناف</button>
+            <button className={`btn ${viewMode === 'invoices' ? '' : 'btn-ghost'}`} style={{padding: '8px', fontSize: '12px', flex: 1}} onClick={() => setViewMode('invoices')}>فواتير</button>
+            <button className={`btn ${viewMode === 'containers' ? '' : 'btn-ghost'}`} style={{padding: '8px', fontSize: '12px', flex: 1}} onClick={() => setViewMode('containers')}>حاويات</button>
+          </div>
+        </div>
       </div>
 
       {/* بطاقات الإحصائيات */}
@@ -137,40 +145,86 @@ export default function Reports({ containers }) {
         </div>
       </div>
 
-      {/* جدول التفاصيل */}
-      <h2 style={{ marginBottom: '20px' }}>تفاصيل الأصناف (بناءً على الفلتر)</h2>
+      {/* الجدول المتغير بناءً على طريقة العرض */}
       <div className="card">
-        <table>
-          <thead>
-            <tr>
-              <th>اسم الصنف</th>
-              <th>الكمية المبيعة</th>
-              <th>سعر البيع</th>
-              <th>التكلفة الحقيقية</th>
-              <th>الربح</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredLines.map(line => {
-              const item = allItems.find(i => i.id === line.item_id)
-              const realCost = calculateRealCost(item)
-              const lineProfit = (Number(line.unit_price) - realCost) * Number(line.quantity)
-              
-              return (
-                <tr key={line.id}>
-                  <td><strong>{line.item_name}</strong></td>
-                  <td>{line.quantity}</td>
-                  <td>{Number(line.unit_price).toLocaleString('ar-LY')} د.ل</td>
-                  <td>{realCost.toLocaleString('ar-LY')} د.ل</td>
-                  <td style={{ color: lineProfit >= 0 ? 'var(--success)' : 'var(--danger)', fontWeight: 'bold' }}>
-                    {lineProfit.toLocaleString('ar-LY')} د.ل
-                  </td>
-                </tr>
-              )
-            })}
-            {filteredLines.length === 0 && <tr><td colSpan="5" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>لا توجد بيانات تطابق الفلتر المختار</td></tr>}
-          </tbody>
-        </table>
+        {viewMode === 'items' && (
+          <>
+            <h3 style={{marginBottom: '15px'}}>تفاصيل الأصناف المبيعة</h3>
+            <table>
+              <thead><tr><th>اسم الصنف</th><th>الكمية</th><th>سعر البيع</th><th>التكلفة الحقيقية</th><th>الربح</th></tr></thead>
+              <tbody>
+                {filteredLines.map(line => {
+                  const item = allItems.find(i => i.id === line.item_id)
+                  const realCost = calculateRealCost(item)
+                  const lineProfit = (Number(line.unit_price) - realCost) * Number(line.quantity)
+                  return (
+                    <tr key={line.id}>
+                      <td><strong>{line.item_name}</strong></td>
+                      <td>{line.quantity}</td>
+                      <td>{Number(line.unit_price).toLocaleString('ar-LY')} د.ل</td>
+                      <td>{realCost.toLocaleString('ar-LY')} د.ل</td>
+                      <td style={{ color: lineProfit >= 0 ? 'var(--success)' : 'var(--danger)', fontWeight: 'bold' }}>{lineProfit.toLocaleString('ar-LY')} د.ل</td>
+                    </tr>
+                  )
+                })}
+                {filteredLines.length === 0 && <tr><td colSpan="5" style={{ textAlign: 'center' }}>لا توجد بيانات</td></tr>}
+              </tbody>
+            </table>
+          </>
+        )}
+
+        {viewMode === 'invoices' && (
+          <>
+            <h3 style={{marginBottom: '15px'}}>سجل الفواتير</h3>
+            <table>
+              <thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>الزبون</th><th>الإجمالي</th></tr></thead>
+              <tbody>
+                {filteredInvoices.map(inv => {
+                  const cust = customers.find(c => c.id === inv.customer_id)
+                  return (
+                    <tr key={inv.id}>
+                      <td><strong>{inv.number}</strong></td>
+                      <td>{new Date(inv.created_at).toLocaleDateString('ar-LY')}</td>
+                      <td>{cust ? cust.name : 'بيع نقدي'}</td>
+                      <td style={{ color: 'var(--success)', fontWeight: 'bold' }}>{Number(inv.total).toLocaleString('ar-LY')} د.ل</td>
+                    </tr>
+                  )
+                })}
+                {filteredInvoices.length === 0 && <tr><td colSpan="4" style={{ textAlign: 'center' }}>لا توجد فواتير</td></tr>}
+              </tbody>
+            </table>
+          </>
+        )}
+
+        {viewMode === 'containers' && (
+          <>
+            <h3 style={{marginBottom: '15px'}}>أداء الحاويات</h3>
+            <table>
+              <thead><tr><th>رقم الحاوية</th><th>عدد الأصناف</th><th>إجمالي المبيعات</th><th>الحالة</th></tr></thead>
+              <tbody>
+                {containers.map(c => {
+                  const containerInvoices = invoices.filter(inv => inv.container_id === c.id)
+                  const containerSales = containerInvoices.reduce((sum, inv) => sum + Number(inv.total || 0), 0)
+                  const containerItemsCount = allItems.filter(i => i.container_id === c.id).length
+                  return (
+                    <tr key={c.id}>
+                      <td><strong>{c.number}</strong></td>
+                      <td>{containerItemsCount} صنف</td>
+                      <td style={{ fontWeight: 'bold' }}>{containerSales.toLocaleString('ar-LY')} د.ل</td>
+                      <td>
+                        {containerSales > 0 ? (
+                          <span style={{ color: 'var(--success)', background: 'rgba(22,163,74,0.1)', padding: '4px 10px', borderRadius: '20px', fontSize: '12px' }}>نشطة</span>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)', background: 'var(--bg-main)', padding: '4px 10px', borderRadius: '20px', fontSize: '12px' }}>جديدة</span>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </>
+        )}
       </div>
     </>
   )
