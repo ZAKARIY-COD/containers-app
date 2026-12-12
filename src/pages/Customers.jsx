@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../supabaseClient'
+import CustomerStatement from './CustomerStatement'
 
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001'
 
@@ -7,6 +8,7 @@ export default function Customers({ customers, fetchCustomers }) {
   const [showCustomerModal, setShowCustomerModal] = useState(false)
   const [newCustomer, setNewCustomer] = useState({ name: '', phone: '', city: '', limit: 0 })
   const [loading, setLoading] = useState(false)
+  const [selectedCustomer, setSelectedCustomer] = useState(null)
 
   const saveCustomer = async (e) => {
     e.preventDefault()
@@ -27,6 +29,10 @@ export default function Customers({ customers, fetchCustomers }) {
     setLoading(false)
   }
 
+  if (selectedCustomer) {
+    return <CustomerStatement customer={selectedCustomer} onClose={() => setSelectedCustomer(null)} fetchCustomers={fetchCustomers} />
+  }
+
   return (
     <>
       <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'flex-end' }}>
@@ -34,7 +40,7 @@ export default function Customers({ customers, fetchCustomers }) {
       </div>
       <div className="card">
         <table>
-          <thead><tr><th>الاسم</th><th>الهاتف</th><th>المدينة</th><th>السقف</th></tr></thead>
+          <thead><tr><th>الاسم</th><th>الهاتف</th><th>المدينة</th><th>السقف</th><th>إجراءات</th></tr></thead>
           <tbody>
             {customers.map(c => (
               <tr key={c.id}>
@@ -42,9 +48,14 @@ export default function Customers({ customers, fetchCustomers }) {
                 <td>{c.phone}</td>
                 <td>{c.city}</td>
                 <td>{c.credit_limit} د.ل</td>
+                <td>
+                  <button className="btn" style={{ padding: '6px 12px', fontSize: '12px' }} onClick={() => setSelectedCustomer(c)}>
+                    كشف حساب
+                  </button>
+                </td>
               </tr>
             ))}
-            {customers.length === 0 && <tr><td colSpan="4" style={{textAlign:'center', color: 'var(--text-muted)'}}>لا يوجد زبائن</td></tr>}
+            {customers.length === 0 && <tr><td colSpan="5" style={{textAlign:'center', color: 'var(--text-muted)'}}>لا يوجد زبائن</td></tr>}
           </tbody>
         </table>
       </div>
