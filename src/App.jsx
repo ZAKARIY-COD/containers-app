@@ -10,6 +10,7 @@ import POS from './POS'
 
 export default function App() {
   const [session, setSession] = useState(null)
+  const [userRole, setUserRole] = useState('seller') // الدور الافتراضي
   const [currentPage, setCurrentPage] = useState('dashboard')
   const [darkMode, setDarkMode] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -25,10 +26,21 @@ export default function App() {
   }, [darkMode])
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => setSession(session))
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => setSession(session))
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session)
+      if (session) fetchUserRole(session.user.id)
+    })
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session)
+      if (session) fetchUserRole(session.user.id)
+    })
     return () => subscription.unsubscribe()
   }, [])
+
+  const fetchUserRole = async (userId) => {
+    const { data } = await supabase.from('profiles').select('role').eq('id', userId).single()
+    if (data) setUserRole(data.role)
+  }
 
   useEffect(() => {
     if (session) {
@@ -61,21 +73,30 @@ export default function App() {
 
   if (!session) return <Login onLogin={() => {}} />
 
+  // دالة مساعدة للتحقق من الصلاحيات
+  const canView = (page) => {
+    if (userRole === 'owner') return true;
+    if (userRole === 'seller') return ['pos', 'customers'].includes(page);
+    if (userRole === 'accountant') return ['dashboard', 'customers', 'invoices', 'reports', 'aging'].includes(page);
+    return false;
+  }
+
   return (
     <div className="app-container">
       <div className="sidebar">
         <div className="brand">
           <div className="brand-icon">🚢</div>
           <h2>المنظومة</h2>
+          <span style={{ fontSize: '10px', color: '#94a3b8' }}>{userRole === 'owner' ? 'مالك' : userRole === 'accountant' ? 'محاسب' : 'بائع'}</span>
         </div>
         
-        <div className={`nav-item ${currentPage === 'dashboard' ? 'active' : ''}`} onClick={() => setCurrentPage('dashboard')}>📊 لوحة التحكم</div>
-        <div className={`nav-item ${currentPage === 'containers' ? 'active' : ''}`} onClick={() => setCurrentPage('containers')}>📦 الحاويات</div>
-        <div className={`nav-item ${currentPage === 'customers' ? 'active' : ''}`} onClick={() => setCurrentPage('customers')}>👥 الزبائن</div>
-        <div className={`nav-item ${currentPage === 'pos' ? 'active' : ''}`} onClick={() => setCurrentPage('pos')}>🛒 نقطة البيع</div>
-        <div className={`nav-item ${currentPage === 'invoices' ? 'active' : ''}`} onClick={() => setCurrentPage('invoices')}>📄 الفواتير</div>
-        <div className={`nav-item ${currentPage === 'reports' ? 'active' : ''}`} onClick={() => setCurrentPage('reports')}>📈 التقارير</div>
-        <div className={`nav-item ${currentPage === 'aging' ? 'active' : ''}`} onClick={() => setCurrentPage('aging')}>📊 أعمار الديون</div>
+        {canView('dashboard') && <div className={`nav-item ${currentPage === 'dashboard' ? 'active' : ''}`} onClick={() => setCurrentPage('dashboard')}>📊 لوحة التحكم</div>}
+        {canView('containers') && <div className={`nav-item ${currentPage === 'containers' ? 'active' : ''}`} onClick={() => setCurrentPage('containers')}>📦 الحاويات</div>}
+        {canView('customers') && <div className={`nav-item ${currentPage === 'customers' ? 'active' : ''}`} onClick={() => setCurrentPage('customers')}>👥 الزبائن</div>}
+        {canView('pos') && <div className={`nav-item ${currentPage === 'pos' ? 'active' : ''}`} onClick={() => setCurrentPage('pos')}>🛒 نقطة البيع</div>}
+        {canView('invoices') && <div className={`nav-item ${currentPage === 'invoices' ? 'active' : ''}`} onClick={() => setCurrentPage('invoices')}>📄 الفواتير</div>}
+        {canView('reports') && <div className={`nav-item ${currentPage === 'reports' ? 'active' : ''}`} onClick={() => setCurrentPage('reports')}>📈 التقارير</div>}
+        {canView('aging') && <div className={`nav-item ${currentPage === 'aging' ? 'active' : ''}`} onClick={() => setCurrentPage('aging')}>📊 أعمار الديون</div>}
 
         <button className="logout-btn" onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
       </div>
@@ -102,14 +123,14 @@ export default function App() {
           </div>
         </div>
 
-        {currentPage === 'dashboard' && <Dashboard containers={containers} invoices={invoices} customers={customers} />}
-        {currentPage === 'containers' && <Containers containers={containers} fetchContainers={fetchContainers} fetchAllItems={fetchAllItems} items={allItems} setItems={setAllItems} />}
-        {currentPage === 'customers' && <Customers customers={customers} fetchCustomers={fetchCustomers} />}
-        {currentPage === 'pos' && <POS containers={containers} customers={customers} items={allItems} onSaleComplete={() => { fetchAllItems(); fetchInvoices(); }} />}
-        {currentPage === 'reports' && <Reports containers={containers} />}
-        {currentPage === 'aging' && <AgingReport customers={customers} />}
+        {currentPage === 'dashboard' && canView('dashboard') && <Dashboard containers={containers} invoices={invoices} customers={customers} />}
+        {currentPage === 'containers' && canView('containers') && <Containers containers={containers} fetchContainers={fetchContainers} fetchAllItems={fetchAllItems} items={allItems} setItems={setAllItems} />}
+        {currentPage === 'customers' && canView('customers') && <Customers customers={customers} fetchCustomers={fetchCustomers} />}
+        {currentPage === 'pos' && canView('pos') && <POS containers={containers} customers={customers} items={allItems} onSaleComplete={() => { fetchAllItems(); fetchInvoices(); }} />}
+        {currentPage === 'reports' && canView('reports') && <Reports containers={containers} />}
+        {currentPage === 'aging' && canView('aging') && <AgingReport customers={customers} />}
         
-        {currentPage === 'invoices' && (
+        {currentPage === 'invoices' && canView('invoices') && (
           <div className="card">
             <table>
               <thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>الإجمالي</th></tr></thead>
