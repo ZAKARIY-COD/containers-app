@@ -3,7 +3,7 @@ import { supabase } from '../supabaseClient'
 
 export default function Reports({ containers }) {
   const [invoices, setInvoices] = useState([])
-  const [allItems, setAllItems] = useState([])
+  const [invoiceLines, setInvoiceLines] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -13,27 +13,18 @@ export default function Reports({ containers }) {
   const fetchData = async () => {
     setLoading(true)
     const { data: invData } = await supabase.from('invoices').select('*')
-    const { data: itemData } = await supabase.from('items').select('*')
+    const { data: lineData } = await supabase.from('invoice_lines').select('*')
     setInvoices(invData || [])
-    setAllItems(itemData || [])
+    setInvoiceLines(lineData || [])
     setLoading(false)
   }
 
-  // حساب الإجماليات العامة
-  const totalSales = invoices.reduce((sum, inv) => sum + Number(inv.total || 0), 0)
-  
-  // حساب التكلفة الإجمالية (من الأصناف المباعة)
-  // ملاحظة: نحسب التكلفة بناءً على سعر FOB للصنف. 
-  // في تطبيق حقيقي، التكلفة تشمل الشحن والجمارك، ولكن للتبسيط سنستخدم FOB.
-  const totalCost = invoices.reduce((sum, inv) => {
-    // للأسف جدول الفواتير لا يحتوي على تفاصيل الأصناف، لذا سنعتمد على إجمالي المبيعات.
-    // في تحديث لاحق، سنضيف جدول invoice_lines لجلب التكلفة الدقيقة.
-    return sum + (Number(inv.total) * 0.7) // افتراض هامش ربح 30% مؤقتاً
-  }, 0)
-
-  const totalProfit = totalSales - totalCost
-
   if (loading) return <div className="card">جاري تحميل التقارير...</div>
+
+  // حساب الإجماليات العامة
+  const totalSales = invoiceLines.reduce((sum, line) => sum + Number(line.total), 0)
+  const totalCost = invoiceLines.reduce((sum, line) => sum + (Number(line.cost_price) * Number(line.quantity)), 0)
+  const totalProfit = totalSales - totalCost
 
   return (
     <>
@@ -43,7 +34,7 @@ export default function Reports({ containers }) {
           <p style={{ fontSize: '24px', fontWeight: '800' }}>{totalSales.toLocaleString('ar-LY')} د.ل</p>
         </div>
         <div className="card" style={{ borderTop: '4px solid var(--danger)' }}>
-          <h3 style={{ fontSize: '14px', color: 'var(--text-muted)' }}>إجمالي التكلفة (تقديري)</h3>
+          <h3 style={{ fontSize: '14px', color: 'var(--text-muted)' }}>إجمالي التكلفة</h3>
           <p style={{ fontSize: '24px', fontWeight: '800' }}>{totalCost.toLocaleString('ar-LY')} د.ل</p>
         </div>
         <div className="card" style={{ borderTop: '4px solid var(--success)' }}>
@@ -52,40 +43,34 @@ export default function Reports({ containers }) {
         </div>
       </div>
 
-      <h2 style={{ marginBottom: '20px' }}>أداء الحاويات</h2>
+      <h2 style={{ marginBottom: '20px' }}>تفاصيل الأصناف المباعة</h2>
       <div className="card">
         <table>
           <thead>
             <tr>
-              <th>رقم الحاوية</th>
-              <th>عدد الأصناف</th>
-              <th>إجمالي المبيعات</th>
-              <th>الحالة</th>
+              <th>اسم الصنف</th>
+              <th>الكمية المباعة</th>
+              <th>سعر البيع</th>
+              <th>التكلفة (FOB)</th>
+              <th>الربح</th>
             </tr>
           </thead>
           <tbody>
-            {containers.map(c => {
-              // حساب مبيعات هذه الحاوية بناءً على الفواتير
-              const containerInvoices = invoices.filter(inv => inv.container_id === c.id)
-              const containerSales = containerInvoices.reduce((sum, inv) => sum + Number(inv.total || 0), 0)
-              const containerItemsCount = allItems.filter(i => i.container_id === c.id).length
-              
+            {invoiceLines.map(line => {
+              const lineProfit = (Number(line.unit_price) - Number(line.cost_price)) * Number(line.quantity)
               return (
-                <tr key={c.id}>
-                  <td><strong>{c.number}</strong></td>
-                  <td>{containerItemsCount} صنف</td>
-                  <td style={{ fontWeight: 'bold' }}>{containerSales.toLocaleString('ar-LY')} د.ل</td>
-                  <td>
-                    {containerSales > 0 ? (
-                      <span style={{ color: 'var(--success)', background: 'rgba(22,163,74,0.1)', padding: '4px 10px', borderRadius: '20px', fontSize: '12px' }}>نشطة</span>
-                    ) : (
-                      <span style={{ color: 'var(--text-muted)', background: 'var(--bg-main)', padding: '4px 10px', borderRadius: '20px', fontSize: '12px' }}>جديدة</span>
-                    )}
+                <tr key={line.id}>
+                  <td><strong>{line.item_name}</strong></td>
+                  <td>{line.quantity}</td>
+                  <td>{line.unit_price} د.ل</td>
+                  <td>{line.cost_price} د.ل</td>
+                  <td style={{ color: lineProfit >= 0 ? 'var(--success)' : 'var(--danger)', fontWeight: 'bold' }}>
+                    {lineProfit.toLocaleString('ar-LY')} د.ل
                   </td>
                 </tr>
               )
             })}
-            {containers.length === 0 && <tr><td colSpan="4" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>لا توجد حاويات</td></tr>}
+            {invoiceLines.length === 0 && <tr><td colSpan="5" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>لا توجد مبيعات مسجلة بعد</td></tr>}
           </tbody>
         </table>
       </div>
