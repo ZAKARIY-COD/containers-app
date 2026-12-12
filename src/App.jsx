@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
+import POS from './POS'
+
 
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001'
 
@@ -159,6 +161,7 @@ export default function App() {
         <h2>🚢 المنظومة</h2>
         <div className={`nav-item ${currentPage === 'containers' ? 'active' : ''}`} onClick={() => { setCurrentPage('containers'); setSelectedContainer(null); }}>📦 الحاويات</div>
         <div className={`nav-item ${currentPage === 'customers' ? 'active' : ''}`} onClick={() => setCurrentPage('customers')}>👥 الزبائن</div>
+        <div className={\nav-item ${currentPage === 'pos' ? 'active' : ''}`} onClick={() => setCurrentPage('pos')}>🛒 نقطة البيع</div>`
         <button className="logout-btn" onClick={() => supabase.auth.signOut()}>خروج</button>
       </div>
 
@@ -218,7 +221,16 @@ export default function App() {
           </>
         )}
 
-        {/* صفحة الزبائن */}
+        {/* صفحة الزبائن */}  
+  {currentPage === 'pos' && (
+  <POS 
+    containers={containers} 
+    customers={customers} 
+    items={items} 
+    setItems={setItems} 
+    onSaleComplete={() => fetchItems()} 
+  />
+)}
         {currentPage === 'customers' && (
           <>
             <div className="header">
