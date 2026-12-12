@@ -8,36 +8,30 @@ export default function App() {
   const [isLogin, setIsLogin] = useState(true)
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
-  const [categories, setCategories] = useState([])
+  
+  // حالة التطبيق
+  const [currentPage, setCurrentPage] = useState('dashboard')
+  const [containers, setContainers] = useState([])
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session)
-    })
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session)
-    })
-
+    supabase.auth.getSession().then(({ data: { session } }) => setSession(session))
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => setSession(session))
     return () => subscription.unsubscribe()
   }, [])
 
   useEffect(() => {
-    if (session) {
-      fetchCategories()
-    }
+    if (session) fetchContainers()
   }, [session])
 
-  const fetchCategories = async () => {
-    const { data, error } = await supabase.from('categories').select('*')
-    if (!error) setCategories(data || [])
+  const fetchContainers = async () => {
+    const { data, error } = await supabase.from('containers').select('*').order('created_at', { ascending: false })
+    if (!error) setContainers(data || [])
   }
 
   const handleAuth = async (e) => {
     e.preventDefault()
     setLoading(true)
     setErrorMsg('')
-    
     try {
       if (isLogin) {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
@@ -45,85 +39,99 @@ export default function App() {
       } else {
         const { error } = await supabase.auth.signUp({ email, password })
         if (error) throw error
-        alert('تم إنشاء الحساب بنجاح! يمكنك الآن تسجيل الدخول.')
+        alert('تم إنشاء الحساب!')
         setIsLogin(true)
       }
     } catch (error) {
-      setErrorMsg(error.message === 'Invalid login credentials' ? 'البريد أو كلمة المرور غير صحيحة' : error.message)
+      setErrorMsg(error.message)
     } finally {
       setLoading(false)
     }
   }
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut()
-  }
-
+  // إذا لم يكن مسجل الدخول، اعرض شاشة الدخول
   if (!session) {
     return (
-      <div className="container">
-        <h1>🚢 منظومة إدارة الحاويات</h1>
-        <div className="status" style={{ background: '#e0e7ff', color: '#3730a3' }}>
-          يرجى تسجيل الدخول للمتابعة
+      <div className="auth-container">
+        <div className="auth-box">
+          <h1>🚢 منظومة الحاويات</h1>
+          {errorMsg && <p style={{ color: 'red', marginBottom: '10px' }}>{errorMsg}</p>}
+          <form onSubmit={handleAuth}>
+            <input type="email" placeholder="البريد الإلكتروني" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <input type="password" placeholder="كلمة المرور" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <button type="submit" className="btn" style={{ width: '100%' }} disabled={loading}>
+              {loading ? 'جاري التحميل...' : isLogin ? 'تسجيل الدخول' : 'إنشاء حساب'}
+            </button>
+          </form>
+          <p style={{ marginTop: '15px', cursor: 'pointer', color: '#2563eb' }} onClick={() => setIsLogin(!isLogin)}>
+            {isLogin ? 'ليس لديك حساب؟ سجل الآن' : 'لديك حساب؟ سجل الدخول'}
+          </p>
         </div>
-        {errorMsg && <p style={{ color: 'red' }}>{errorMsg}</p>}
-        
-        <form onSubmit={handleAuth} style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '20px' }}>
-          <input 
-            type="email" 
-            placeholder="البريد الإلكتروني" 
-            value={email} 
-            onChange={(e) => setEmail(e.target.value)} 
-            required 
-            style={{ padding: '10px', borderRadius: '8px', border: '1px solid #ccc' }}
-          />
-          <input 
-            type="password" 
-            placeholder="كلمة المرور" 
-            value={password} 
-            onChange={(e) => setPassword(e.target.value)} 
-            required 
-            style={{ padding: '10px', borderRadius: '8px', border: '1px solid #ccc' }}
-          />
-          <button type="submit" disabled={loading} style={{ padding: '10px', background: '#2563eb', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '16px' }}>
-            {loading ? 'جاري التحميل...' : isLogin ? 'تسجيل الدخول' : 'إنشاء حساب جديد'}
-          </button>
-        </form>
-        
-        <p style={{ marginTop: '15px', cursor: 'pointer', color: '#2563eb' }} onClick={() => setIsLogin(!isLogin)}>
-          {isLogin ? 'ليس لديك حساب؟ سجل الآن' : 'لديك حساب بالفعل؟ سجل الدخول'}
-        </p>
       </div>
     )
   }
 
+  // واجهة التطبيق الرئيسية
   return (
-    <div className="container">
-      <h1>🚢 منظومة إدارة الحاويات</h1>
-      <div className="status success">
-        مرحباً بك! تم تسجيل الدخول بنجاح ✅
-      </div>
-      <p>البريد: {session.user.email}</p>
-      
-      <div style={{ marginTop: '20px', padding: '20px', background: '#f8fafc', borderRadius: '8px', textAlign: 'right' }}>
-        <h3>التصنيفات في قاعدة البيانات:</h3>
-        {categories.length > 0 ? (
-          <ul style={{ paddingRight: '20px' }}>
-            {categories.map(cat => (
-              <li key={cat.id} style={{ marginBottom: '8px' }}>
-                <span style={{ fontSize: '24px', marginLeft: '10px' }}>{cat.icon}</span>
-                <strong>{cat.name}</strong>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>لا توجد تصنيفات</p>
-        )}
+    <div className="app-container">
+      {/* القائمة الجانبية */}
+      <div className="sidebar">
+        <h2>🚢 إدارة الحاويات</h2>
+        <div className={`nav-item ${currentPage === 'dashboard' ? 'active' : ''}`} onClick={() => setCurrentPage('dashboard')}>📊 لوحة التحكم</div>
+        <div className={`nav-item ${currentPage === 'containers' ? 'active' : ''}`} onClick={() => setCurrentPage('containers')}>📦 الحاويات</div>
+        <div className="nav-item">👥 الزبائن</div>
+        <div className="nav-item">📈 التقارير</div>
+        <button className="logout-btn" onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
       </div>
 
-      <button onClick={handleLogout} style={{ marginTop: '20px', padding: '10px', background: '#ef4444', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', width: '100%' }}>
-        تسجيل الخروج
-      </button>
+      {/* المحتوى */}
+      <div className="main-content">
+        {currentPage === 'dashboard' && (
+          <>
+            <div className="header">
+              <h1>لوحة التحكم</h1>
+              <span>مرحباً، {session.user.email}</span>
+            </div>
+            <div className="card">
+              <h3>ملخص سريع</h3>
+              <p>إجمالي الحاويات المسجلة: <strong>{containers.length}</strong></p>
+            </div>
+          </>
+        )}
+
+        {currentPage === 'containers' && (
+          <>
+            <div className="header">
+              <h1>سجل الحاويات</h1>
+              <button className="btn">➕ استيراد حاوية</button>
+            </div>
+            <div className="card">
+              {containers.length === 0 ? (
+                <p style={{ textAlign: 'center', color: '#64748b', padding: '20px' }}>لا توجد حاويات مسجلة بعد.</p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>رقم الحاوية</th>
+                      <th>التصنيف</th>
+                      <th>تاريخ الإضافة</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {containers.map(c => (
+                      <tr key={c.id}>
+                        <td><strong>{c.number}</strong></td>
+                        <td>{c.default_category_id || 'غير محدد'}</td>
+                        <td>{new Date(c.created_at).toLocaleDateString('ar-LY')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   )
 }
