@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard'
 import Containers from './pages/Containers'
 import Customers from './pages/Customers'
 import Reports from './pages/Reports'
+import AgingReport from './pages/AgingReport'
 import POS from './POS'
 
 export default function App() {
@@ -74,6 +75,7 @@ export default function App() {
         <div className={`nav-item ${currentPage === 'pos' ? 'active' : ''}`} onClick={() => setCurrentPage('pos')}>🛒 نقطة البيع</div>
         <div className={`nav-item ${currentPage === 'invoices' ? 'active' : ''}`} onClick={() => setCurrentPage('invoices')}>📄 الفواتير</div>
         <div className={`nav-item ${currentPage === 'reports' ? 'active' : ''}`} onClick={() => setCurrentPage('reports')}>📈 التقارير</div>
+        <div className={`nav-item ${currentPage === 'aging' ? 'active' : ''}`} onClick={() => setCurrentPage('aging')}>📊 أعمار الديون</div>
 
         <button className="logout-btn" onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
       </div>
@@ -87,6 +89,7 @@ export default function App() {
             {currentPage === 'pos' && 'نقطة البيع'}
             {currentPage === 'invoices' && 'سجل الفواتير'}
             {currentPage === 'reports' && 'التقارير'}
+            {currentPage === 'aging' && 'تقرير أعمار الديون'}
           </h1>
           <div className="header-actions">
             <div className="search-bar">
@@ -104,6 +107,7 @@ export default function App() {
         {currentPage === 'customers' && <Customers customers={customers} fetchCustomers={fetchCustomers} />}
         {currentPage === 'pos' && <POS containers={containers} customers={customers} items={allItems} onSaleComplete={() => { fetchAllItems(); fetchInvoices(); }} />}
         {currentPage === 'reports' && <Reports containers={containers} />}
+        {currentPage === 'aging' && <AgingReport customers={customers} />}
         
         {currentPage === 'invoices' && (
           <div className="card">
