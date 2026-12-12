@@ -12,6 +12,10 @@ export default function App() {
   // حالة التطبيق
   const [currentPage, setCurrentPage] = useState('dashboard')
   const [containers, setContainers] = useState([])
+  
+  // حالة نموذج استيراد الحاوية
+  const [showModal, setShowModal] = useState(false)
+  const [newContainer, setNewContainer] = useState({ number: '', shipping: 0, customs: 0, transport: 0 })
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => setSession(session))
@@ -49,7 +53,33 @@ export default function App() {
     }
   }
 
-  // إذا لم يكن مسجل الدخول، اعرض شاشة الدخول
+  // دالة حفظ الحاوية في قاعدة البيانات
+  const saveContainer = async (e) => {
+    e.preventDefault()
+    setLoading(true)
+    try {
+      const { error } = await supabase.from('containers').insert([
+        {
+          number: newContainer.number,
+          shipping_cost: Number(newContainer.shipping),
+          customs_cost: Number(newContainer.customs),
+          transport_cost: Number(newContainer.transport),
+          tenant_id: '00000000-0000-0000-0000-000000000001' // معرّف الشركة
+        }
+      ])
+      if (error) throw error
+      
+      alert('تم حفظ الحاوية بنجاح!')
+      setShowModal(false)
+      setNewContainer({ number: '', shipping: 0, customs: 0, transport: 0 }) // تصفير الحقول
+      fetchContainers() // تحديث الجدول
+    } catch (error) {
+      alert('خطأ في الحفظ: ' + error.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   if (!session) {
     return (
       <div className="auth-container">
@@ -71,10 +101,8 @@ export default function App() {
     )
   }
 
-  // واجهة التطبيق الرئيسية
   return (
     <div className="app-container">
-      {/* القائمة الجانبية */}
       <div className="sidebar">
         <h2>🚢 إدارة الحاويات</h2>
         <div className={`nav-item ${currentPage === 'dashboard' ? 'active' : ''}`} onClick={() => setCurrentPage('dashboard')}>📊 لوحة التحكم</div>
@@ -84,7 +112,6 @@ export default function App() {
         <button className="logout-btn" onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
       </div>
 
-      {/* المحتوى */}
       <div className="main-content">
         {currentPage === 'dashboard' && (
           <>
@@ -103,17 +130,19 @@ export default function App() {
           <>
             <div className="header">
               <h1>سجل الحاويات</h1>
-              <button className="btn">➕ استيراد حاوية</button>
+              <button className="btn" onClick={() => setShowModal(true)}>➕ استيراد حاوية</button>
             </div>
             <div className="card">
               {containers.length === 0 ? (
-                <p style={{ textAlign: 'center', color: '#64748b', padding: '20px' }}>لا توجد حاويات مسجلة بعد.</p>
+                <p style={{ textAlign: 'center', color: '#64748b', padding: '20px' }}>لا توجد حاويات مسجلة بعد. اضغط على "استيراد حاوية" للبدء.</p>
               ) : (
                 <table>
                   <thead>
                     <tr>
                       <th>رقم الحاوية</th>
-                      <th>التصنيف</th>
+                      <th>الشحن</th>
+                      <th>الجمارك</th>
+                      <th>النقل</th>
                       <th>تاريخ الإضافة</th>
                     </tr>
                   </thead>
@@ -121,7 +150,9 @@ export default function App() {
                     {containers.map(c => (
                       <tr key={c.id}>
                         <td><strong>{c.number}</strong></td>
-                        <td>{c.default_category_id || 'غير محدد'}</td>
+                        <td>{c.shipping_cost} د.ل</td>
+                        <td>{c.customs_cost} د.ل</td>
+                        <td>{c.transport_cost} د.ل</td>
                         <td>{new Date(c.created_at).toLocaleDateString('ar-LY')}</td>
                       </tr>
                     ))}
@@ -132,6 +163,44 @@ export default function App() {
           </>
         )}
       </div>
+
+      {/* نموذج استيراد حاوية (Modal) */}
+      {showModal && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000 }}>
+          <div style={{ background: 'white', padding: '30px', borderRadius: '12px', width: '100%', maxWidth: '500px' }}>
+            <h2 style={{ marginBottom: '20px', color: '#16233b' }}>📦 استيراد حاوية جديدة</h2>
+            <form onSubmit={saveContainer} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+              
+              <div>
+                <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>رقم الحاوية</label>
+                <input type="text" required placeholder="مثال: MSCU-7482910" value={newContainer.number} onChange={(e) => setNewContainer({...newContainer, number: e.target.value})} style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ccc' }} />
+              </div>
+
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <div style={{ flex: 1 }}>
+                  <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>الشحن</label>
+                  <input type="number" required value={newContainer.shipping} onChange={(e) => setNewContainer({...newContainer, shipping: e.target.value})} style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ccc' }} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>الجمارك</label>
+                  <input type="number" required value={newContainer.customs} onChange={(e) => setNewContainer({...newContainer, customs: e.target.value})} style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ccc' }} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>النقل</label>
+                  <input type="number" required value={newContainer.transport} onChange={(e) => setNewContainer({...newContainer, transport: e.target.value})} style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ccc' }} />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
+                <button type="submit" className="btn" style={{ flex: 1 }} disabled={loading}>{loading ? 'جاري الحفظ...' : 'حفظ الحاوية'}</button>
+                <button type="button" onClick={() => setShowModal(false)} style={{ flex: 1, padding: '10px', background: '#e2e8f0', color: '#334155', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>إلغاء</button>
+              </div>
+
+            </form>
+          </div>
+        </div>
+      )}
+
     </div>
   )
 }
