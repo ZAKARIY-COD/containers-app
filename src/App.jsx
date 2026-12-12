@@ -7,10 +7,11 @@ import Customers from './pages/Customers'
 import Reports from './pages/Reports'
 import AgingReport from './pages/AgingReport'
 import POS from './POS'
+import UserManagement from './pages/UserManagement'
 
 export default function App() {
   const [session, setSession] = useState(null)
-  const [userRole, setUserRole] = useState('seller') // الدور الافتراضي
+  const [userPermissions, setUserPermissions] = useState({ is_owner: false, pages: [] })
   const [currentPage, setCurrentPage] = useState('dashboard')
   const [darkMode, setDarkMode] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -28,18 +29,22 @@ export default function App() {
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session)
-      if (session) fetchUserRole(session.user.id)
+      if (session) fetchUserPermissions(session.user.id)
     })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session)
-      if (session) fetchUserRole(session.user.id)
+      if (session) fetchUserPermissions(session.user.id)
     })
     return () => subscription.unsubscribe()
   }, [])
 
-  const fetchUserRole = async (userId) => {
+  const fetchUserPermissions = async (userId) => {
     const { data } = await supabase.from('profiles').select('role').eq('id', userId).single()
-    if (data) setUserRole(data.role)
+    if (data && data.role) {
+      setUserPermissions(data.role)
+    } else {
+      setUserPermissions({ is_owner: false, pages: ['pos', 'customers'] })
+    }
   }
 
   useEffect(() => {
@@ -73,12 +78,9 @@ export default function App() {
 
   if (!session) return <Login onLogin={() => {}} />
 
-  // دالة مساعدة للتحقق من الصلاحيات
-  const canView = (page) => {
-    if (userRole === 'owner') return true;
-    if (userRole === 'seller') return ['pos', 'customers'].includes(page);
-    if (userRole === 'accountant') return ['dashboard', 'customers', 'invoices', 'reports', 'aging'].includes(page);
-    return false;
+  const hasAccess = (page) => {
+    if (userPermissions.is_owner) return true;
+    return userPermissions.pages?.includes(page) || false;
   }
 
   return (
@@ -87,18 +89,19 @@ export default function App() {
         <div className="brand">
           <div className="brand-icon">🚢</div>
           <h2>المنظومة</h2>
-          <span style={{ fontSize: '10px', color: '#94a3b8' }}>{userRole === 'owner' ? 'مالك' : userRole === 'accountant' ? 'محاسب' : 'بائع'}</span>
+          {userPermissions.is_owner && <span style={{ fontSize: '10px', color: '#f59e0b' }}>مالك</span>}
         </div>
         
-        {canView('dashboard') && <div className={`nav-item ${currentPage === 'dashboard' ? 'active' : ''}`} onClick={() => setCurrentPage('dashboard')}>📊 لوحة التحكم</div>}
-        {canView('containers') && <div className={`nav-item ${currentPage === 'containers' ? 'active' : ''}`} onClick={() => setCurrentPage('containers')}>📦 الحاويات</div>}
-        {canView('customers') && <div className={`nav-item ${currentPage === 'customers' ? 'active' : ''}`} onClick={() => setCurrentPage('customers')}>👥 الزبائن</div>}
-        {canView('pos') && <div className={`nav-item ${currentPage === 'pos' ? 'active' : ''}`} onClick={() => setCurrentPage('pos')}>🛒 نقطة البيع</div>}
-        {canView('invoices') && <div className={`nav-item ${currentPage === 'invoices' ? 'active' : ''}`} onClick={() => setCurrentPage('invoices')}>📄 الفواتير</div>}
-        {canView('reports') && <div className={`nav-item ${currentPage === 'reports' ? 'active' : ''}`} onClick={() => setCurrentPage('reports')}>📈 التقارير</div>}
-        {canView('aging') && <div className={`nav-item ${currentPage === 'aging' ? 'active' : ''}`} onClick={() => setCurrentPage('aging')}>📊 أعمار الديون</div>}
+        {hasAccess('dashboard') && <div className={`nav-item ${currentPage === 'dashboard' ? 'active' : ''}`} onClick={() => setCurrentPage('dashboard')}>📊 لوحة التحكم</div>}
+        {hasAccess('containers') && <div className={`nav-item ${currentPage === 'containers' ? 'active' : ''}`} onClick={() => setCurrentPage('containers')}>📦 الحاويات</div>}
+        {hasAccess('customers') && <div className={`nav-item ${currentPage === 'customers' ? 'active' : ''}`} onClick={() => setCurrentPage('customers')}>👥 الزبائن</div>}
+        {hasAccess('pos') && <div className={`nav-item ${currentPage === 'pos' ? 'active' : ''}`} onClick={() => setCurrentPage('pos')}>🛒 نقطة البيع</div>}
+        {hasAccess('invoices') && <div className={`nav-item ${currentPage === 'invoices' ? 'active' : ''}`} onClick={() => setCurrentPage('invoices')}>📄 الفواتير</div>}
+        {hasAccess('reports') && <div className={`nav-item ${currentPage === 'reports' ? 'active' : ''}`} onClick={() => setCurrentPage('reports')}>📈 التقارير</div>}
+        {hasAccess('aging') && <div className={`nav-item ${currentPage === 'aging' ? 'active' : ''}`} onClick={() => setCurrentPage('aging')}>📊 أعمار الديون</div>}
+        {hasAccess('users') && <div className={`nav-item ${currentPage === 'users' ? 'active' : ''}`} onClick={() => setCurrentPage('users')}>⚙️ إدارة المستخدمين</div>}
 
-        <button className="logout-btn" onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
+        <button className="logout-btn" style={{ display: 'block', width: '100%' }} onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
       </div>
 
       <div className="main-content">
@@ -111,6 +114,7 @@ export default function App() {
             {currentPage === 'invoices' && 'سجل الفواتير'}
             {currentPage === 'reports' && 'التقارير'}
             {currentPage === 'aging' && 'تقرير أعمار الديون'}
+            {currentPage === 'users' && 'إدارة المستخدمين'}
           </h1>
           <div className="header-actions">
             <div className="search-bar">
@@ -123,14 +127,15 @@ export default function App() {
           </div>
         </div>
 
-        {currentPage === 'dashboard' && canView('dashboard') && <Dashboard containers={containers} invoices={invoices} customers={customers} />}
-        {currentPage === 'containers' && canView('containers') && <Containers containers={containers} fetchContainers={fetchContainers} fetchAllItems={fetchAllItems} items={allItems} setItems={setAllItems} />}
-        {currentPage === 'customers' && canView('customers') && <Customers customers={customers} fetchCustomers={fetchCustomers} />}
-        {currentPage === 'pos' && canView('pos') && <POS containers={containers} customers={customers} items={allItems} onSaleComplete={() => { fetchAllItems(); fetchInvoices(); }} />}
-        {currentPage === 'reports' && canView('reports') && <Reports containers={containers} />}
-        {currentPage === 'aging' && canView('aging') && <AgingReport customers={customers} />}
+        {currentPage === 'dashboard' && hasAccess('dashboard') && <Dashboard containers={containers} invoices={invoices} customers={customers} />}
+        {currentPage === 'containers' && hasAccess('containers') && <Containers containers={containers} fetchContainers={fetchContainers} fetchAllItems={fetchAllItems} items={allItems} setItems={setAllItems} />}
+        {currentPage === 'customers' && hasAccess('customers') && <Customers customers={customers} fetchCustomers={fetchCustomers} />}
+        {currentPage === 'pos' && hasAccess('pos') && <POS containers={containers} customers={customers} items={allItems} onSaleComplete={() => { fetchAllItems(); fetchInvoices(); }} />}
+        {currentPage === 'reports' && hasAccess('reports') && <Reports containers={containers} />}
+        {currentPage === 'aging' && hasAccess('aging') && <AgingReport customers={customers} />}
+        {currentPage === 'users' && hasAccess('users') && <UserManagement />}
         
-        {currentPage === 'invoices' && canView('invoices') && (
+        {currentPage === 'invoices' && hasAccess('invoices') && (
           <div className="card">
             <table>
               <thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>الإجمالي</th></tr></thead>
