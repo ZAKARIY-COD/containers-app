@@ -39,11 +39,11 @@ export default function UserManagement() {
     const pages = Object.keys(permissions).filter(key => permissions[key] === true)
     const roleJson = { is_owner: false, pages: pages }
 
-    // استدعاء دالة إنشاء المستخدم
+    // استدعاء دالة إنشاء المستخدم مع تحويل الصلاحيات إلى نص
     const { error } = await supabase.rpc('create_new_user', {
       p_username: username,
       p_password: password,
-      p_permissions: roleJson
+      p_permissions_text: JSON.stringify(roleJson) // تحويل إلى نص
     })
 
     if (error) {
