@@ -43,7 +43,7 @@ export default function UserManagement() {
     const { error } = await supabase.rpc('create_new_user', {
       p_username: username,
       p_password: password,
-      p_permissions_text: JSON.stringify(roleJson)
+      p_permissions: roleJson
     })
 
     if (error) {
