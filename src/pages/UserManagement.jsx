@@ -6,7 +6,6 @@ export default function UserManagement() {
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
   
-  // حالة النموذج
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [permissions, setPermissions] = useState({
@@ -35,15 +34,13 @@ export default function UserManagement() {
     e.preventDefault()
     setSubmitting(true)
 
-    // بناء مصفوفة الصلاحيات
     const pages = Object.keys(permissions).filter(key => permissions[key] === true)
     const roleJson = { is_owner: false, pages: pages }
 
-    // استدعاء دالة إنشاء المستخدم
     const { error } = await supabase.rpc('create_new_user', {
       p_username: username,
       p_password: password,
-      p_permissions: roleJson
+      p_permissions_json: JSON.stringify(roleJson)
     })
 
     if (error) {
@@ -103,7 +100,6 @@ export default function UserManagement() {
         </table>
       </div>
 
-      {/* نافذة إضافة مستخدم */}
       {showModal && (
         <div className="modal-overlay">
           <div className="modal-content">
@@ -119,7 +115,7 @@ export default function UserManagement() {
               </div>
               
               <div style={{ marginBottom: '15px' }}>
-                <label style={{ display: 'block', marginBottom: '10px', fontWeight: 'bold' }}>الصلاحيات (مربعات الاختيار)</label>
+                <label style={{ display: 'block', marginBottom: '10px', fontWeight: 'bold' }}>الصلاحيات</label>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
                     <input type="checkbox" checked={permissions.dashboard} onChange={() => togglePermission('dashboard')} />
