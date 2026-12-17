@@ -34,14 +34,13 @@ export default function UserManagement() {
     e.preventDefault()
     setSubmitting(true)
 
-    const pages = Object.keys(permissions).filter(key => permissions[key] === true)
-    const roleJson = { is_owner: false, pages: pages }
+    // تحويل الصلاحيات إلى نص بسيط مفصول بفواصل (بدون JSON)
+    const pagesCsv = Object.keys(permissions).filter(key => permissions[key] === true).join(',')
 
-    // إرسال الكائن مباشرة (وليس كنص)
     const { error } = await supabase.rpc('create_new_user', {
       p_username: username,
       p_password: password,
-      p_permissions: roleJson
+      p_pages_csv: pagesCsv
     })
 
     if (error) {
