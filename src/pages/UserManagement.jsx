@@ -37,10 +37,11 @@ export default function UserManagement() {
     const pages = Object.keys(permissions).filter(key => permissions[key] === true)
     const roleJson = { is_owner: false, pages: pages }
 
+    // إرسال الكائن مباشرة (وليس كنص)
     const { error } = await supabase.rpc('create_new_user', {
       p_username: username,
       p_password: password,
-     p_permissions: roleJson
+      p_permissions: roleJson
     })
 
     if (error) {
